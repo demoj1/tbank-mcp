@@ -29,6 +29,7 @@ def main():
 
     tmp = tempfile.mkdtemp(prefix="tbank-tests-")
     env = dict(os.environ)
+    env["TBANK_SESSION"] = os.path.join(tmp, "session.json")
     # Never write into ~/.local/share/tbank-mcp/ from a test run.
     env["TBANK_ATTEMPTS"] = os.path.join(tmp, "attempts.jsonl")
     env["TBANK_EVENTS"] = os.path.join(tmp, "events.jsonl")

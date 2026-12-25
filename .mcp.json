@@ -1,7 +1,7 @@
 {
   "mcpServers": {
-    "tbank": {
-      "command": "tbank-mcp"
+    "tbank_readonly": {
+      "command": "./bin/tbank-mcp"
     }
   }
 }
