@@ -230,6 +230,36 @@ class AnySession(MobileSession):
         return None
 
 
+def test_recipient_banks_on_account_and_card_transfers():
+    base = {"type": "Debit", "group": "TRANSFER", "card": "card1",
+            "amount": {"value": 20, "currency": {"name": "RUB"}},
+            "description": "Получатель", "brand": {"name": "Т-Банк"}}
+    ops = [
+        {**base, "payment": {"fieldsValues": {"receiverBankName": "Озон Банк",
+                                                "phone": "private-field"}}},
+        base,
+        {**base, "brand": None, "merchant": {"name": "Сбербанк"}},
+        {**base, "group": "PAY"},
+        {**base, "type": "Credit"},
+        {**base, "isInner": True, "brand": {"name": "Инвесткопилка"}},
+        {**base, "payment": {"fieldsValues": []}, "brand": {}},
+    ]
+    saved = server._require
+    server._require = lambda: AnySession(list_operations=ops)
+    try:
+        for tool, identifier in [(server.list_operations, "account1"),
+                                 (server.card_operations, "card1")]:
+            out = tool(identifier, desc_len=4)
+            rows = out.splitlines()[1:]
+            check([r.split(" | ", 1)[-1] for r in rows] == [
+                "Пол… | Банк: Озон Банк", "Пол… | Банк: Т-Банк",
+                "Пол… | Банк: Сбербанк", "Пол…", "Пол…", "Пол…", "Пол…",
+            ], f"{tool.__name__}: wrong transfer labels")
+            check("private-field" not in out, "unrelated payment fields leaked")
+    finally:
+        server._require = saved
+
+
 def test_invest_has_next_is_announced_even_at_limit_zero():
     """When the bank says hasNext, the HEADER says so — including at limit=0, where
     every fetched row is shown and more_hint would stay silent. No cursor is sent:

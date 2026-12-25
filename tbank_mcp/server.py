@@ -535,12 +535,31 @@ def list_accounts() -> str:
         return _err(e)
 
 
+def _operation_description(operation: dict, desc_len: int) -> str:
+    description = _cut(operation.get("description") or "", desc_len)
+    if operation.get("type") != "Debit":
+        return description
+    payment = operation.get("payment")
+    fields = payment.get("fieldsValues") if isinstance(payment, dict) else None
+    bank = fields.get("receiverBankName") if isinstance(fields, dict) else None
+    if isinstance(bank, str) and bank.strip():
+        return f"{description} | Банк: {' '.join(bank.split())}"
+    if operation.get("group") == "TRANSFER" and not operation.get("isInner"):
+        for key in ("brand", "merchant"):
+            item = operation.get(key)
+            name = item.get("name") if isinstance(item, dict) else None
+            if isinstance(name, str) and name.strip():
+                return f"{description} | Банк: {' '.join(name.split())}"
+    return description
+
+
 @mcp.tool()
 def list_operations(
     account_id: str, days: int = 30, limit: int = 50, desc_len: int = 40
 ) -> str:
     """Операции за период, новые сверху.
 
+    У исходящих переводов после описания указан «Банк: …», если он известен.
     limit — сколько показать (0 = все). В шапке всегда указано, сколько операций
     всего за период, поэтому видно, обрезан ли ответ.
     desc_len — ширина колонки описания (0 = описание целиком). Обрезанное
@@ -568,7 +587,7 @@ def list_operations(
             return (
                 f"- [{when(o)}] {sign(o)}{(o.get('amount') or {}).get('value', '?')} "
                 f"{((o.get('amount') or {}).get('currency') or {}).get('name', '')} | "
-                f"{_cut(o.get('description') or '', desc_len)}"
+                f"{_operation_description(o, desc_len)}"
             )
 
         return _rows_out(
@@ -942,6 +961,7 @@ def card_operations(
     card_id: str, days: int = 30, limit: int = 50, desc_len: int = 40
 ) -> str:
     """Операции по КОНКРЕТНОЙ карте. card_id — поле id из list_cards().
+    У исходящих переводов после описания указан «Банк: …», если он известен.
     Серверного фильтра по карте нет (API умеет только excludeCardIds), поэтому
     берутся операции за период и фильтруются по полю card.
     limit=0 — показать все за период.
@@ -981,7 +1001,7 @@ def card_operations(
             return (
                 f"- [{when(o)}] {'-' if o.get('type') == 'Debit' else '+'}"
                 f"{(o.get('amount') or {}).get('value', '?')} "
-                f"| {_cut(o.get('description') or '', desc_len)}"
+                f"| {_operation_description(o, desc_len)}"
             )
 
         return _rows_out(
